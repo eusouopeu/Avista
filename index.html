@@ -1,13 +1,20 @@
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR" data-tema="claro">
 
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Planejador Financeiro Pessoal - React</title>
 
-        <!-- Tailwind CSS via CDN -->
+        <!-- Tema antes da pintura: claro por padrão, escuro só pela escolha gravada. -->
+        <script>
+            try { document.documentElement.setAttribute('data-tema', localStorage.getItem('tema') === 'escuro' ? 'escuro' : 'claro'); } catch (e) {}
+        </script>
+        <!-- Padrão visual único (variáveis, IBM Plex local, componentes) e Tailwind só com esses tokens. -->
+        <link rel="preload" href="fonts/IBMPlexSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
+        <link rel="stylesheet" href="padrao.css">
         <script src="https://cdn.tailwindcss.com"></script>
+        <script src="padrao-tailwind.js"></script>
 
         <!-- React, ReactDOM & Babel via CDN for live transpiling -->
         <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
@@ -17,32 +24,16 @@
         <!-- Chart.js via CDN -->
         <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-        <!-- Fontes do Google -->
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-
         <style>
-            body {
-                font-family: 'Inter', sans-serif;
-                transition: background-color 0.3s ease, color 0.3s ease;
-            }
-
-            /* Custom file input styles */
-            .custom-file-input::-webkit-file-upload-button {
-                visibility: hidden;
-            }
-
+            /* Botão do campo de arquivo no padrão de botão primário. */
+            .custom-file-input::-webkit-file-upload-button { visibility: hidden; }
+            .custom-file-input::file-selector-button { display: none; }
             .custom-file-input::before {
                 content: 'Selecione o arquivo CSV';
-                display: inline-block;
-                padding: 0.5rem 1rem;
-                outline: none;
-                white-space: nowrap;
-                cursor: pointer;
-                font-weight: 500;
-                text-align: center;
-                border-radius: 0.375rem;
+                display: inline-flex; align-items: center;
+                height: var(--controle); padding-inline: var(--controle-px);
+                border-radius: 8px; background: var(--primaria); color: var(--sobre-primaria);
+                font-weight: 600; white-space: nowrap; cursor: pointer;
             }
         </style>
     </head>
@@ -67,61 +58,35 @@
                 'Outros': { percentual: 0.00, keywords: [] }
             };
 
-            const THEME_COLORS = {
-                dark: {
-                    bg: 'bg-gradient-to-br from-slate-900 via-indigo-950 to-rose-950',
-                    cardBg: 'bg-slate-900/70 backdrop-blur-sm border-slate-700/50',
-                    textPrimary: 'text-rose-100',
-                    textSecondary: 'text-rose-300',
-                    accent: 'text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-rose-400',
-                    button: 'bg-gradient-to-r from-indigo-600 to-rose-600 hover:opacity-90 text-white',
-                    fileButton: 'bg-gradient-to-r from-indigo-600 to-rose-600 text-white',
-                    filterActive: 'bg-gradient-to-r from-indigo-600 to-rose-600 text-white',
-                    filterInactive: 'bg-slate-700 text-rose-300',
-                    inputBg: 'bg-slate-800/50 border-slate-700',
-                    chartTicks: '#fecdd3',
-                    chartGrid: '#334155'
-                },
-                light: {
-                    bg: 'bg-white',
-                    cardBg: 'bg-slate-50 border-slate-200',
-                    textPrimary: 'text-slate-800',
-                    textSecondary: 'text-slate-500',
-                    accent: 'text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-rose-600',
-                    button: 'bg-gradient-to-r from-indigo-600 to-rose-600 hover:opacity-90 text-white',
-                    fileButton: 'bg-gradient-to-r from-indigo-600 to-rose-600 text-white',
-                    filterActive: 'bg-gradient-to-r from-indigo-600 to-rose-600 text-white',
-                    filterInactive: 'bg-slate-200 text-slate-700',
-                    inputBg: 'bg-white border-slate-300',
-                    chartTicks: '#475569',
-                    chartGrid: '#e2e8f0'
-                }
-            };
+            // Cores do gráfico lidas das variáveis do tema (padrao.css).
+            const cor = (nome) => getComputedStyle(document.documentElement).getPropertyValue(`--${nome}`).trim();
 
-            const CATEGORY_COLORS = {
-                'Moradia': '#1f77b4', 'Alimentação': '#ff7f0e', 'Transporte': '#2ca02c',
-                'Saúde': '#d62728', 'Lazer': '#9467bd', 'Compras Pessoais': '#8c564b',
-                'Educação': '#e377c2', 'Poupança/Investimentos': '#7f7f7f', 'Salário/Renda': '#17becf', 'Outros': '#bcbd22'
-            };
+            // Categorias em degraus do roxo, da maior fatia sugerida à menor; renda em petróleo e "Outros" em cinza.
+            // No escuro a ordem dos degraus se inverte, para a maior fatia continuar a mais visível.
+            const ORDEM_CATEGORIAS = ['Moradia', 'Alimentação', 'Poupança/Investimentos', 'Transporte', 'Lazer', 'Saúde', 'Compras Pessoais', 'Educação'];
+            const DEGRAUS_ROXO = ['#3b0764', '#581c87', '#6b21a8', '#7e22ce', '#9333ea', '#a855f7', '#c084fc', '#d8b4fe'];
+            const CATEGORY_COLORS = new Proxy({}, {
+                get: (_, nome) => {
+                    const i = ORDEM_CATEGORIAS.indexOf(nome);
+                    if (i >= 0) return document.documentElement.getAttribute('data-tema') === 'escuro' ? DEGRAUS_ROXO[DEGRAUS_ROXO.length - 1 - i] : DEGRAUS_ROXO[i];
+                    return nome === 'Salário/Renda' ? cor('categoria-2') : '#a8a29e';
+                }
+            });
+            Chart.defaults.locale = 'pt-BR';
 
             // --- Helper Functions ---
             const formatarMoeda = (valor) => valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
             // --- Main App Component ---
             function App() {
-                const [theme, setTheme] = useState('dark');
+                const [theme, setThemeState] = useState(temaAtual());
+                const setTheme = (t) => { definirTema(t); setThemeState(t); };
                 const [salario, setSalario] = useState(0);
                 const [transacoes, setTransacoes] = useState([]);
                 const [analiseTipo, setAnaliseTipo] = useState('debito');
                 const [gastosPorCategoria, setGastosPorCategoria] = useState({});
 
-                const currentTheme = THEME_COLORS[theme];
-
-                useEffect(() => {
-                    const root = window.document.documentElement;
-                    root.classList.remove('light', 'dark');
-                    root.classList.add(theme);
-                }, [theme]);
+                const currentTheme = theme;
 
                 useEffect(() => {
                     const newGastos = {};
@@ -216,8 +181,8 @@
                 const showResults = salario > 0 || transacoes.length > 0;
 
                 return (
-                    <div className={`min-h-screen w-full ${currentTheme.bg} ${currentTheme.textPrimary} transition-colors duration-500`}>
-                        <div className={`container mx-auto p-4 md:p-8`}>
+                    <div className="min-h-screen w-full bg-fundo text-texto">
+                        <div className="mx-auto max-w-6xl px-margem py-6 md:py-8">
                             <Header theme={theme} setTheme={setTheme} currentTheme={currentTheme} />
                             <InputSection
                                 onProcessarSalario={handleProcessarSalario}
@@ -255,17 +220,21 @@
 
             function Header({ theme, setTheme, currentTheme }) {
                 return (
-                    <header className="text-center mb-8 relative">
-                        <h1 className={`text-4xl md:text-5xl font-bold ${currentTheme.accent} mb-2`}>Planejador Financeiro Pessoal</h1>
-                        <p className={`text-lg ${currentTheme.textSecondary}`}>Analise suas finanças e compare seus gastos com as melhores práticas.</p>
+                    <header className="mb-8 flex items-start justify-between gap-4">
+                        <div>
+                            <h1 className="text-titulo-pagina font-bold mb-2">Planejador Financeiro <span className="text-primaria">Pessoal</span></h1>
+                            <p className="text-subtitulo text-texto-sub">Analise suas finanças e compare seus gastos com as melhores práticas.</p>
+                        </div>
                         <button
-                            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                            className="absolute top-0 right-0 p-2 rounded-full bg-slate-200 dark:bg-slate-800 text-rose-600 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-slate-700 transition-colors"
+                            onClick={() => setTheme(theme === 'escuro' ? 'claro' : 'escuro')}
+                            aria-label={theme === 'escuro' ? 'Usar o tema claro' : 'Usar o tema escuro'}
+                            title={theme === 'escuro' ? 'Usar o tema claro' : 'Usar o tema escuro'}
+                            className="botao botao-fantasma botao-icone shrink-0"
                         >
-                            {theme === 'dark' ? (
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+                            {theme === 'escuro' ? (
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
                             ) : (
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
                             )}
                         </button>
                     </header>
@@ -284,29 +253,29 @@
 
                 return (
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                        <div className={`${currentTheme.cardBg} p-6 rounded-xl shadow-lg border`}>
-                            <h2 className="text-2xl font-semibold mb-4">1. Defina sua Renda Mensal</h2>
-                            <div className="flex flex-col sm:flex-row gap-4">
+                        <div className={`cartao p-6`}>
+                            <h2 className="text-chamada font-semibold mb-4"><span className="text-primaria">1.</span> Defina sua Renda Mensal</h2>
+                            <div className="flex flex-col sm:flex-row gap-3">
                                 <input
                                     type="number"
                                     value={salarioInput}
                                     onChange={(e) => setSalarioInput(e.target.value)}
                                     placeholder="Digite seu salário líquido"
-                                    className={`flex-grow ${currentTheme.inputBg} border rounded-lg p-3 focus:ring-2 focus:ring-rose-500 outline-none transition duration-200`}
+                                    className="campo flex-grow"
                                 />
-                                <button onClick={() => onProcessarSalario(salarioInput)} className={`${currentTheme.button} font-bold py-3 px-6 rounded-lg transition duration-200 shadow-md`}>Analisar</button>
+                                <button onClick={() => onProcessarSalario(salarioInput)} className="botao botao-primario botao-cta">Analisar</button>
                             </div>
                         </div>
-                        <div className={`${currentTheme.cardBg} p-6 rounded-xl shadow-lg border`}>
-                            <h2 className="text-2xl font-semibold mb-4">2. Carregue seu Extrato</h2>
-                            <div className="flex space-x-2 mb-4">
-                                <button onClick={() => setAnaliseTipo('debito')} className={`btn-filter flex-1 font-bold py-2 px-4 rounded-lg ${analiseTipo === 'debito' ? currentTheme.filterActive : currentTheme.filterInactive}`}>Débito</button>
-                                <button onClick={() => setAnaliseTipo('credito')} className={`btn-filter flex-1 font-bold py-2 px-4 rounded-lg ${analiseTipo === 'credito' ? currentTheme.filterActive : currentTheme.filterInactive}`}>Crédito</button>
+                        <div className={`cartao p-6`}>
+                            <h2 className="text-chamada font-semibold mb-4"><span className="text-primaria">2.</span> Carregue seu Extrato</h2>
+                            <div className="trilho mb-4" role="group" aria-label="Tipo de análise">
+                                <button onClick={() => setAnaliseTipo('debito')} aria-pressed={analiseTipo === 'debito'} className="pilula">Débito</button>
+                                <button onClick={() => setAnaliseTipo('credito')} aria-pressed={analiseTipo === 'credito'} className="pilula">Crédito</button>
                             </div>
-                            <div className="flex flex-col sm:flex-row gap-4 items-center">
-                                <input type="file" id="extratoCsvInput" onChange={handleFileChange} accept=".csv" className={`custom-file-input ${currentTheme.textSecondary} text-sm ${currentTheme.fileButton}`} />
+                            <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                                <input type="file" id="extratoCsvInput" onChange={handleFileChange} accept=".csv" className="custom-file-input text-apoio text-texto-sub" />
                             </div>
-                            <p className={`text-xs ${currentTheme.textSecondary} mt-2`}>CSV com 3 ou 4 colunas.</p>
+                            <p className="text-micro text-texto-sub mt-2">CSV com 3 ou 4 colunas.</p>
                         </div>
                     </div>
                 );
@@ -315,14 +284,14 @@
             function ChartsSection({ gastosPorCategoria, transacoes, currentTheme }) {
                 return (
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                        <div className={`${currentTheme.cardBg} p-6 rounded-xl shadow-lg border flex flex-col min-h-[450px]`}>
-                            <h3 className="text-xl font-semibold mb-4 text-center">Orçamento Sugerido (interno) vs. Gasto Real (externo)</h3>
+                        <div className={`cartao p-6 flex flex-col min-h-[450px]`}>
+                            <h3 className="text-chamada font-semibold mb-4">Orçamento Sugerido (interno) vs. Gasto Real (externo)</h3>
                             <div className="flex-grow relative">
                                 <DoughnutChart gastosPorCategoria={gastosPorCategoria} currentTheme={currentTheme} />
                             </div>
                         </div>
-                        <div className={`${currentTheme.cardBg} p-6 rounded-xl shadow-lg border flex flex-col min-h-[450px]`}>
-                            <h3 className="text-xl font-semibold mb-4 text-center">Distribuição dos Gastos ao Longo do Mês</h3>
+                        <div className={`cartao p-6 flex flex-col min-h-[450px]`}>
+                            <h3 className="text-chamada font-semibold mb-4">Distribuição dos Gastos ao Longo do Mês</h3>
                             <div className="flex-grow relative">
                                 <BarChart transacoes={transacoes} currentTheme={currentTheme} />
                             </div>
@@ -357,14 +326,14 @@
                         data: {
                             labels: labels,
                             datasets: [
-                                { label: 'Gasto Real', data: dataReal, backgroundColor: colorsReal, borderColor: currentTheme.cardBg.split(' ')[0], borderWidth: 4 },
-                                { label: 'Sugerido', data: dataSugerido, backgroundColor: colorsSugerido, borderColor: currentTheme.cardBg.split(' ')[0], borderWidth: 4 }
+                                { label: 'Gasto Real', data: dataReal, backgroundColor: colorsReal, borderColor: cor('superficie'), borderWidth: 2 },
+                                { label: 'Sugerido', data: dataSugerido, backgroundColor: colorsSugerido, borderColor: cor('superficie'), borderWidth: 2 }
                             ]
                         },
                         options: {
                             responsive: true, maintainAspectRatio: false, cutout: '65%',
                             plugins: {
-                                legend: { position: 'bottom', labels: { color: currentTheme.chartTicks, boxWidth: 15, padding: 15 } },
+                                legend: { position: 'top', labels: { color: cor('texto-sub'), boxWidth: 12, padding: 12, font: { family: 'IBM Plex Mono', size: 11 } } },
                                 tooltip: { callbacks: { label: (c) => `${c.dataset.label} - ${c.label}: ${(c.raw * 100).toFixed(1)}%` } }
                             }
                         }
@@ -404,17 +373,17 @@
                             datasets: [{
                                 label: 'Gasto Diário',
                                 data: gastosPorDia,
-                                backgroundColor: 'rgba(225, 29, 72, 0.7)',
-                                borderColor: 'rgba(225, 29, 72, 1)',
-                                borderWidth: 1
+                                backgroundColor: cor('serie-2'),
+                                borderRadius: 4,
+                                borderWidth: 0
                             }]
                         },
                         options: {
                             responsive: true, maintainAspectRatio: false,
                             plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `Dia ${c.label}: ${formatarMoeda(c.raw)}` } } },
                             scales: {
-                                x: { ticks: { color: currentTheme.chartTicks }, grid: { color: currentTheme.chartGrid } },
-                                y: { ticks: { color: currentTheme.chartTicks }, grid: { color: currentTheme.chartGrid } }
+                                x: { ticks: { color: cor('texto-sub'), font: { family: 'IBM Plex Mono', size: 11 } }, grid: { display: false } },
+                                y: { beginAtZero: true, ticks: { color: cor('texto-sub'), font: { family: 'IBM Plex Mono', size: 11 } }, grid: { color: cor('trilho') } }
                             }
                         }
                     });
@@ -468,32 +437,32 @@
                 }
 
                 return (
-                    <div className={`${currentTheme.cardBg} p-6 rounded-xl shadow-lg border overflow-x-auto`}>
-                        <h3 className="text-xl font-semibold mb-4">Tabela Comparativa</h3>
-                        <table className="w-full text-left">
+                    <div className="cartao p-6 overflow-x-auto">
+                        <h3 className="text-chamada font-semibold mb-4">Tabela Comparativa</h3>
+                        <table className="tabela">
                             <thead>
-                                <tr className={`border-b ${currentTheme.border}`}>
-                                    <th className="p-3">Categoria</th>
-                                    <th className="p-3 text-center">Sugerido (%)</th>
-                                    <th className="p-3 text-right">Sugerido (R$)</th>
-                                    <th className="p-3 text-right">{headerTitle}</th>
-                                    <th className="p-3 text-right">Diferença (R$)</th>
+                                <tr>
+                                    <th>Categoria</th>
+                                    <th className="text-right">Sugerido (%)</th>
+                                    <th className="text-right">Sugerido (R$)</th>
+                                    <th className="text-right">{headerTitle}</th>
+                                    <th className="text-right">Diferença (R$)</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {rows.map(row => {
-                                    const diferencaColor = row.diferenca >= 0 ? 'text-green-400' : 'text-red-400';
-                                    const rowClass = row.isTotal ? `border-t-2 ${currentTheme.border} bg-rose-100/10 dark:bg-slate-800/50 font-bold` : `border-b ${currentTheme.border} hover:bg-rose-100/5 dark:hover:bg-slate-800/50 transition-colors`;
+                                    const diferencaColor = row.diferenca >= 0 ? 'text-ok' : 'text-erro';
+                                    const rowClass = row.isTotal ? 'total border-t-2 border-borda-forte' : 'hover:bg-suave';
                                     return (
                                         <tr key={row.categoria} className={rowClass}>
-                                            <td className="p-3 font-medium flex items-center gap-2">
+                                            <td><span className="flex items-center gap-2">
                                                 <span className="w-3 h-3 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[row.categoria] || '#ccc' }}></span>
                                                 {row.categoria}
-                                            </td>
-                                            <td className="p-3 text-center">{(row.sugeridoPercent * 100).toFixed(0)}%</td>
-                                            <td className="p-3 text-right">{formatarMoeda(row.sugeridoValor)}</td>
-                                            <td className="p-3 text-right">{formatarMoeda(row.gastoReal)}</td>
-                                            <td className={`p-3 text-right font-semibold ${diferencaColor}`}>{formatarMoeda(row.diferenca)}</td>
+                                            </span></td>
+                                            <td className="text-right">{(row.sugeridoPercent * 100).toFixed(0)}%</td>
+                                            <td className="text-right">{formatarMoeda(row.sugeridoValor)}</td>
+                                            <td className="text-right">{formatarMoeda(row.gastoReal)}</td>
+                                            <td className={`text-right ${diferencaColor}`}>{formatarMoeda(row.diferenca)}</td>
                                         </tr>
                                     );
                                 })}
@@ -517,8 +486,8 @@
                 };
 
                 return (
-                    <div className={`${currentTheme.cardBg} p-6 rounded-xl shadow-lg border`}>
-                        <h3 className="text-xl font-semibold mb-4">Revisão e Reclassificação de Transações</h3>
+                    <div className={`cartao p-6`}>
+                        <h3 className="text-chamada font-semibold mb-4">Revisão e Reclassificação de Transações</h3>
                         <div className="space-y-2">
                             {Object.keys(transacoesPorCategoria).sort().map(categoria => {
                                 const transacoesDaCategoria = transacoesPorCategoria[categoria];
@@ -526,30 +495,30 @@
                                 const isOpen = openCategory === categoria;
 
                                 return (
-                                    <div key={categoria} className={`bg-rose-100/5 dark:bg-slate-800/50 rounded-lg border ${currentTheme.border}`}>
-                                        <button onClick={() => handleToggle(categoria)} className="w-full flex justify-between items-center p-4 text-left font-semibold">
+                                    <div key={categoria} className="rounded-controle border border-borda">
+                                        <button onClick={() => handleToggle(categoria)} aria-expanded={isOpen} className="w-full flex justify-between items-center gap-3 px-4 py-3 text-left font-semibold rounded-controle hover:bg-suave">
                                             <div className="flex items-center gap-3">
                                                 <span className="w-4 h-4 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[categoria] || '#ccc' }}></span>
                                                 <span>{categoria}</span>
-                                                <span className={`text-sm font-normal ${currentTheme.textSecondary}`}>({transacoesDaCategoria.length} transações)</span>
+                                                <span className="text-apoio font-normal text-texto-sub">({transacoesDaCategoria.length} transações)</span>
                                             </div>
                                             <div className="flex items-center gap-4">
-                                                <span className="font-bold">{formatarMoeda(totalCategoria)}</span>
-                                                <svg className={`w-5 h-5 toggle-chevron ${isOpen ? 'toggled' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7"></path></svg>
+                                                <span className="font-mono font-semibold">{formatarMoeda(totalCategoria)}</span>
+                                                <svg className={`w-5 h-5 text-texto-sub transition-transform ${isOpen ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7"></path></svg>
                                             </div>
                                         </button>
                                         {isOpen && (
-                                            <div className={`p-4 border-t ${currentTheme.border} space-y-3`}>
+                                            <div className="p-4 border-t border-borda space-y-3">
                                                 {transacoesDaCategoria.map(transacao => (
-                                                    <div key={transacao.id} className={`grid grid-cols-1 md:grid-cols-3 gap-4 items-center p-3 bg-rose-100/10 dark:bg-slate-700/50 rounded-lg`}>
+                                                    <div key={transacao.id} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-center p-3 bg-fundo rounded-controle">
                                                         <div className="md:col-span-2">
                                                             <p className="font-medium">{transacao.descricao}</p>
-                                                            <p className={`text-sm ${currentTheme.textSecondary}`}>{transacao.data} - <span className={`font-medium ${transacao.valor < 0 ? 'text-red-400' : 'text-green-400'}`}>{formatarMoeda(Math.abs(transacao.valor))}</span></p>
+                                                            <p className="text-apoio text-texto-sub font-mono">{transacao.data} · <span className={`font-medium ${transacao.valor < 0 ? 'text-erro' : 'text-ok'}`}>{formatarMoeda(Math.abs(transacao.valor))}</span></p>
                                                         </div>
                                                         <select
                                                             value={transacao.categoria}
                                                             onChange={(e) => onReclassify(transacao.id, e.target.value)}
-                                                            className={`w-full ${currentTheme.inputBg} border rounded-lg p-2 focus:ring-2 focus:ring-rose-500 outline-none`}
+                                                            className="campo w-full"
                                                         >
                                                             {Object.keys(CATEGORIAS).map(cat => <option key={cat} value={cat}>{cat}</option>)}
                                                         </select>
