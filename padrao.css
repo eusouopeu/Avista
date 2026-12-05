@@ -197,7 +197,7 @@ input, select, textarea { font-size: var(--tam-campo); }
 
 /* Tabela: cabeçalho roxo em Plex Sans 700; corpo em Plex Mono 12 (400, primeira coluna 500, total 700). */
 .tabela { width: 100%; border-collapse: collapse; font-size: var(--tam-apoio); }
-.tabela th { background: var(--cabecalho-tabela); color: var(--sobre-cabecalho-tabela); font-weight: 700; padding: 0.5rem 0.75rem; text-align: left; }
+.tabela th { background: var(--cabecalho-tabela); color: var(--sobre-cabecalho-tabela); font-size: var(--tam-micro); font-weight: 700; padding: 0.5rem 0.75rem; text-align: left; }
 .tabela td { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: var(--tam-micro); padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--borda); }
 .tabela tbody tr > td:first-child { font-weight: 500; }
 .tabela tr.total td { font-weight: 700; }
