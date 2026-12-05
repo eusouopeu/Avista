@@ -333,7 +333,7 @@
                         options: {
                             responsive: true, maintainAspectRatio: false, cutout: '65%',
                             plugins: {
-                                legend: { position: 'top', labels: { color: cor('texto-sub'), boxWidth: 12, padding: 12, font: { family: 'IBM Plex Mono', size: 11 } } },
+                                legend: { position: 'top', labels: { color: cor('texto-2'), boxWidth: 12, padding: 12, font: { family: 'IBM Plex Mono', size: 14 } } },
                                 tooltip: { callbacks: { label: (c) => `${c.dataset.label} - ${c.label}: ${(c.raw * 100).toFixed(1)}%` } }
                             }
                         }
@@ -382,8 +382,8 @@
                             responsive: true, maintainAspectRatio: false,
                             plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `Dia ${c.label}: ${formatarMoeda(c.raw)}` } } },
                             scales: {
-                                x: { ticks: { color: cor('texto-sub'), font: { family: 'IBM Plex Mono', size: 11 } }, grid: { display: false } },
-                                y: { beginAtZero: true, ticks: { color: cor('texto-sub'), font: { family: 'IBM Plex Mono', size: 11 } }, grid: { color: cor('trilho') } }
+                                x: { ticks: { color: cor('texto-2'), font: { family: 'IBM Plex Mono', size: 14 } }, grid: { display: false } },
+                                y: { beginAtZero: true, ticks: { color: cor('texto-2'), font: { family: 'IBM Plex Mono', size: 14 } }, grid: { color: cor('trilho') } }
                             }
                         }
                     });
